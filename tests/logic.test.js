@@ -1,0 +1,136 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../js/logic.js';
+
+const make = (since = '2026-11-01') => {
+  const s = L.newState(since);
+  return { s, h: Object.fromEntries(s.habits.map((x) => [x.id, x])) };
+};
+const add = (s, h, day, n = 1) => { for (let i = 0; i < n; i++) L.addOne(s, h, day); };
+
+test('veckor börjar på måndag och numreras enligt ISO', () => {
+  assert.equal(L.weekStart('2026-12-31'), '2026-12-28');
+  assert.equal(L.weekStart('2027-01-03'), '2026-12-28');
+  assert.equal(L.weekStart('2026-12-28'), '2026-12-28');
+  assert.equal(L.weekNumber('2026-12-31'), 53);
+  assert.equal(L.weekNumber('2027-01-03'), 53);
+  assert.equal(L.weekNumber('2027-01-04'), 1);
+  assert.equal(L.weekNumber('2026-07-01'), 27);
+});
+
+test('datum klarar sommartid, skottår och årsskifte', () => {
+  assert.equal(L.addDays('2026-03-28', 2), '2026-03-30');
+  assert.equal(L.addDays('2026-10-24', 2), '2026-10-26');
+  assert.equal(L.addDays('2028-02-28', 1), '2028-02-29');
+  assert.equal(L.addMonths('2026-12', 1), '2027-01');
+  assert.equal(L.addMonths('2027-01', -1), '2026-12');
+});
+
+test('dagliga vanor nollställs nästa dag, veckovanor på måndag', () => {
+  const { s, h } = make();
+  add(s, h.vatten, '2026-12-05', 3);
+  add(s, h.gym, '2026-12-05');
+  const n = (x, d) => L.periodCount(s, x, L.periodOf(x, d));
+  assert.equal(n(h.vatten, '2026-12-05'), 3);
+  assert.equal(n(h.vatten, '2026-12-06'), 0);
+  assert.equal(n(h.gym, '2026-12-06'), 1);
+  assert.equal(n(h.gym, '2026-12-07'), 0);
+});
+
+test('poäng för mål och gränser', () => {
+  assert.equal(L.score('min', 3, 6), 0.5);
+  assert.equal(L.score('min', 9, 6), 1);
+  assert.equal(L.score('max', 0, 1), 1);
+  assert.equal(L.score('max', 1, 1), 1);
+  assert.equal(L.score('max', 2, 1), 0.5);
+  assert.equal(L.score('max', 1, 0), 0);
+});
+
+test('ta bort faller tillbaka på tidigare dag i samma vecka men aldrig förra veckan', () => {
+  const { s, h } = make();
+  add(s, h.gym, '2026-12-06');
+  add(s, h.gym, '2026-12-08');
+  assert.equal(L.removeOne(s, h.gym, '2026-12-10'), true);
+  assert.equal(L.removeOne(s, h.gym, '2026-12-10'), false);
+  assert.deepEqual(s.log.gym, { '2026-12-06': 1 });
+});
+
+test('veckan hör till månaden den slutar i, och varje vecka räknas en gång', () => {
+  const { s, h } = make('2026-01-01');
+  const ends = (m) => L.closedPeriods(s, h.gym, m, '2027-06-01').map((p) => p.end);
+  assert.deepEqual(ends('2026-12'), ['2026-12-06', '2026-12-13', '2026-12-20', '2026-12-27']);
+  assert.equal(ends('2027-01')[0], '2027-01-03');
+  let total = 0;
+  for (let m = '2026-01'; m <= '2026-12'; m = L.addMonths(m, 1)) total += ends(m).length;
+  assert.equal(total, 52);
+});
+
+test('rapporten räknar bara avslutade perioder från första dagen', () => {
+  const { s, h } = make('2026-12-10');
+  assert.equal(L.monthReport(s, '2026-12', '2026-12-10').score, null);
+  const days = L.closedPeriods(s, h.vatten, '2026-12', '2026-12-15');
+  assert.deepEqual([days[0].end, days.at(-1).end, days.length], ['2026-12-10', '2026-12-14', 5]);
+  add(s, h.vatten, '2026-12-09');
+  assert.equal(L.closedPeriods(s, h.vatten, '2026-12', '2026-12-15').length, 6);
+});
+
+test('månadsrapport med procent och missar', () => {
+  const { s, h } = make('2026-11-30');
+  for (let d = 1; d <= 31; d++) {
+    const k = `2026-12-${String(d).padStart(2, '0')}`;
+    add(s, h.vatten, k, d <= 10 ? 3 : 6);
+    add(s, h.maltider, k, 5);
+  }
+  add(s, h.gym, '2026-12-02');
+  add(s, h.gym, '2026-12-09');
+  add(s, h.alkohol, '2026-12-18', 2);
+  const r = L.monthReport(s, '2026-12', '2027-01-01');
+  const by = Object.fromEntries(r.habits.map((x) => [x.habit.id, x]));
+  assert.equal(r.done, true);
+  assert.equal(by.vatten.periods.length, 31);
+  assert.equal(by.vatten.missed.length, 10);
+  assert.equal(L.percent(by.vatten.score), 84);
+  assert.equal(L.percent(by.gym.score), 50);
+  assert.equal(L.percent(by['fet-mat'].score), 100);
+  assert.deepEqual(by.alkohol.missed.map((p) => [p.start, p.count, p.goal]), [['2026-12-14', 2, 1]]);
+  assert.equal(L.percent(r.score), 87);
+});
+
+test('100 % kräver felfritt', () => {
+  assert.equal(L.percent(0.999), 99);
+  assert.equal(L.percent(1), 100);
+});
+
+test('ändrat mål gäller från innevarande period och rör inte historiken', () => {
+  const { s, h } = make('2026-12-01');
+  add(s, h.vatten, '2026-12-05', 6);
+  L.setGoal(h.vatten, 8, '2026-12-10');
+  L.setGoal(h.vatten, 9, '2026-12-10');
+  assert.equal(h.vatten.goals.length, 2);
+  assert.equal(L.evaluate(s, h.vatten, L.periodOf(h.vatten, '2026-12-05')).met, true);
+  assert.equal(L.goalAt(h.vatten, '2026-12-10'), 9);
+});
+
+test('rad av klarade perioder', () => {
+  const { s, h } = make('2026-12-01');
+  for (const d of ['07', '08', '09']) add(s, h.vatten, `2026-12-${d}`, 6);
+  assert.equal(L.streak(s, h.vatten, '2026-12-10'), 3);
+  add(s, h.vatten, '2026-12-10', 6);
+  assert.equal(L.streak(s, h.vatten, '2026-12-10'), 4);
+  assert.equal(L.streak(s, h.alkohol, '2026-12-22'), 3);
+  add(s, h.alkohol, '2026-12-22', 2);
+  assert.equal(L.streak(s, h.alkohol, '2026-12-22'), 0);
+});
+
+test('säkerhetskopia går runt och skräp avvisas', () => {
+  const { s, h } = make();
+  add(s, h.gym, '2026-12-05');
+  assert.deepEqual(L.parseState(JSON.parse(JSON.stringify(s))), s);
+  assert.throws(() => L.parseState({}));
+  assert.throws(() => L.parseState(null));
+  assert.throws(() => L.parseState({ version: 1, habits: [{ id: 'x' }] }));
+  const dirty = JSON.parse(JSON.stringify(s));
+  dirty.log.gym['2026-02-31'] = 4;
+  dirty.log.gym['2026-12-06'] = -2;
+  assert.deepEqual(L.parseState(dirty).log.gym, { '2026-12-05': 1 });
+});
