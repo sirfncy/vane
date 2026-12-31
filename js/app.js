@@ -354,4 +354,6 @@ route();
 
 // Be webbläsaren att inte rensa datan vid platsbrist.
 navigator.storage?.persist?.();
-if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && location.hostname !== 'localhost') {
+  navigator.serviceWorker.register('sw.js').catch((error) => console.warn('Offline-läget kunde inte startas.', error));
+}
