@@ -141,8 +141,6 @@ function drawToday() {
     day === today && reportBanner(),
     group(cap(longDay(day)), day === today ? 'Nollställs vid midnatt' : 'Du fyller i bakåt', daily),
     group(`Vecka ${L.weekNumber(day)}`, monday === L.weekStart(today) ? 'Nollställs på måndag' : `${shortDate(monday)} till ${shortDate(L.addDays(monday, 6))}`, weekly),
-    state.habits.length === 0 && h('div', { class: 'group' }, h('p', {}, 'Du har inga vanor än.'), h('div', { class: 'actions' },
-      h('button', { class: 'button primary', type: 'button', onclick: () => habitDialog() }, 'Lägg till vana'))),
   ].filter(Boolean));
 }
 
@@ -178,7 +176,7 @@ function drawReport() {
 
   if (report.score === null) {
     parts.push(h('div', { class: 'hero' }, h('h2', {}, report.done ? `Inget att visa för ${name}` : 'Rapporten börjar i morgon'),
-      h('p', {}, report.done ? 'Det finns inga avslutade dagar eller veckor den här månaden.' : 'En dag räknas in när den är slut och en vecka när söndagen är slut.')));
+      h('p', {}, report.done ? 'Det finns inga avslutade dagar eller veckor den här månaden.' : 'En dag räknas in när den är slut och en vecka när söndagen är slut.')), backup());
     view.replaceChildren(...parts);
     return;
   }
@@ -209,29 +207,20 @@ function drawReport() {
         h('ul', {}, r.missed.map((x) => h('li', {}, h('span', {}, periodLabel(r.habit, x)),
           h('span', {}, r.habit.kind === 'min' ? `${x.count} av ${amount(r.habit, x.goal)}` : `${amount(r.habit, x.count)}, max ${x.goal}`)))))))));
 
-  parts.push(h('p', { class: 'note group' }, 'Är du halvvägs till ett mål får du halva poängen. Går du över en gräns sjunker poängen ju mer det blir. En vecka hör till månaden den slutar i.'));
+  parts.push(h('p', { class: 'note group' }, 'Är du halvvägs till ett mål får du halva poängen. Går du över en gräns sjunker poängen ju mer det blir. En vecka hör till månaden den slutar i.'), backup());
   view.replaceChildren(...parts);
 }
 
-/* ---------- Vanor ---------- */
+/* ---------- Säkerhetskopia ---------- */
 
-function drawHabits() {
-  view.replaceChildren(
-    h('h1', {}, 'Vanor'),
-    h('section', { class: 'group' }, h('div', { class: 'stack' }, state.habits.map((x) => h('button', { class: 'habit', type: 'button', onclick: () => habitDialog(x) },
-      h('span', {}, h('b', {}, x.name), h('span', { class: 'muted' }, `${goalText(x, L.goalAt(x, L.periodOf(x, today).start))} per ${x.period === 'day' ? 'dag' : 'vecka'}`)),
-      h('span', { class: 'muted' }, 'Ändra')))),
-      h('div', { class: 'actions' }, h('button', { class: 'button primary', type: 'button', onclick: () => habitDialog() }, 'Lägg till vana'))),
-    h('section', { class: 'group' }, h('h2', {}, 'Säkerhetskopia'),
-      h('p', { class: 'note' }, 'Allt sparas bara i den här webbläsaren. Rensar du den eller byter telefon försvinner historiken, så ladda ner en kopia då och då.'),
-      h('div', { class: 'actions' },
-        h('button', { class: 'button', type: 'button', onclick: exportFile }, 'Ladda ner kopia'),
-        h('button', { class: 'button', type: 'button', onclick: importFile }, 'Läs in kopia'))),
-  );
-}
+const backup = () => h('section', { class: 'group' }, h('h2', {}, 'Säkerhetskopia'),
+  h('p', { class: 'note' }, 'Allt sparas bara i den här webbläsaren. Rensar du den eller byter telefon försvinner historiken, så ladda ner en kopia då och då.'),
+  h('div', { class: 'actions' },
+    h('button', { class: 'button', type: 'button', onclick: exportFile }, 'Ladda ner kopia'),
+    h('button', { class: 'button', type: 'button', onclick: importFile }, 'Läs in kopia')));
 
 function exportFile() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([JSON.stringify(L.serialize(state), null, 2)], { type: 'application/json' }));
   h('a', { href: url, download: `vane-${today}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -240,7 +229,7 @@ function importFile() {
   const input = h('input', { type: 'file', accept: 'application/json,.json' });
   input.addEventListener('change', async () => {
     try {
-      const next = L.parseState(JSON.parse(await input.files[0].text()));
+      const next = L.parseState(JSON.parse(await input.files[0].text()), today);
       if (!confirm('Vill du ersätta allt i Vane med säkerhetskopian? Det går inte att ångra.')) return;
       state = next;
       commit();
@@ -253,74 +242,9 @@ function importFile() {
   input.click();
 }
 
-function habitDialog(habit) {
-  const goal = habit ? L.goalAt(habit, L.periodOf(habit, today).start) : 1;
-  const choice = (name, legend, options) => h('fieldset', {}, h('legend', {}, legend), h('div', { class: 'choice' },
-    options.map(([value, text], i) => h('label', {}, h('input', { type: 'radio', name, value, checked: i === 0 }), text))));
-  const error = h('p', { class: 'error', role: 'alert' });
-  const form = h('form', { method: 'dialog', novalidate: true, onsubmit: submit },
-    h('h2', {}, habit ? habit.name : 'Ny vana'),
-    h('label', {}, 'Namn', h('input', { type: 'text', name: 'name', maxlength: 40, autocomplete: 'off', value: habit?.name ?? '' })),
-    !habit && choice('kind', 'Vad vill du göra?', [['min', 'Göra mer av'], ['max', 'Hålla nere']]),
-    !habit && choice('period', 'Nollställs varje', [['day', 'Dag'], ['week', 'Vecka']]),
-    h('div', { class: 'pair' },
-      h('label', {}, habit ? (habit.kind === 'min' ? 'Minst' : 'Högst') : 'Mål eller gräns', h('input', { type: 'number', name: 'goal', inputmode: 'numeric', min: 0, max: 99, step: 1, value: goal })),
-      h('label', {}, 'Enhet', h('input', { type: 'text', name: 'unit', maxlength: 20, autocomplete: 'off', placeholder: 'gånger', value: habit?.unit ?? '' }))),
-    habit && h('p', { class: 'note' }, `Ett nytt mål gäller från och med ${habit.period === 'day' ? 'idag' : 'den här veckan'}. Tidigare rapporter ändras inte.`),
-    error,
-    h('div', { class: 'dialog-actions' },
-      h('button', { class: 'button primary', type: 'submit' }, habit ? 'Spara' : 'Lägg till'),
-      h('button', { class: 'button', type: 'button', onclick: () => dialog.close() }, 'Avbryt'),
-      habit && h('button', { class: 'button danger', type: 'button', onclick: remove }, 'Ta bort')));
-  const dialog = h('dialog', { onclose: () => dialog.remove(), onclick: (e) => { if (e.target === dialog) dialog.close(); } }, form);
-
-  function submit(event) {
-    event.preventDefault();
-    syncToday();
-    const data = new FormData(form);
-    const name = data.get('name').trim();
-    const unit = data.get('unit').trim() || 'gånger';
-    const value = Number(data.get('goal') || NaN);
-    const kind = habit?.kind ?? data.get('kind');
-    const min = kind === 'min' ? 1 : 0;
-    if (!name) return fail('Skriv ett namn på vanan.', 'name');
-    if (!Number.isInteger(value) || value < min || value > 99) return fail(`Skriv ett helt tal mellan ${min} och 99.`, 'goal');
-
-    if (habit) {
-      habit.name = name;
-      if (unit !== habit.unit) { habit.unit = unit; delete habit.unitOne; }
-      if (value !== goal) L.setGoal(habit, value, today);
-    } else {
-      const id = `v${Date.now().toString(36)}`;
-      const one = unit === 'gånger' ? { unitOne: 'gång' } : {};
-      state.habits.push({ id, name, kind, period: data.get('period'), unit, ...one, since: today, goals: [{ from: today, value }] });
-    }
-    commit();
-    dialog.close();
-    route(false);
-  }
-
-  function fail(message, field) {
-    error.textContent = message;
-    form.elements[field].focus();
-  }
-
-  function remove() {
-    if (!confirm(`Vill du ta bort ${habit.name} och all dess historik? Det går inte att ångra.`)) return;
-    state.habits = state.habits.filter((x) => x !== habit);
-    delete state.log[habit.id];
-    commit();
-    dialog.close();
-    route(false);
-  }
-
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
 /* ---------- Flöde ---------- */
 
-const VIEWS = { '#idag': drawToday, '#rapport': drawReport, '#vanor': drawHabits };
+const VIEWS = { '#idag': drawToday, '#rapport': drawReport };
 
 function route(scroll = true) {
   const hash = VIEWS[location.hash] ? location.hash : '#idag';
@@ -340,7 +264,7 @@ function syncToday() {
   if (month === L.monthOf(today)) month = null;
   today = now;
   // Rita om efter pågående händelse, så att den hinner sparas på rätt dag.
-  queueMicrotask(() => { if (!document.querySelector('dialog')) route(false); });
+  queueMicrotask(() => route(false));
   return true;
 }
 
@@ -348,7 +272,7 @@ addEventListener('hashchange', () => { route(); view.focus({ preventScroll: true
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncToday(); });
 addEventListener('pageshow', syncToday);
 setInterval(syncToday, 20000);
-onExternalChange(() => { state = load(today); document.querySelector('dialog')?.close(); route(false); });
+onExternalChange(() => { state = load(today); route(false); });
 
 route();
 

@@ -1,16 +1,9 @@
 // Ren logik utan DOM: datum, perioder, poäng och rapport.
 // Dagar är alltid lokala datum som text, 'ÅÅÅÅ-MM-DD', så att de kan jämföras med < och >.
 
-export const VERSION = 1;
+import { HABITS } from './habits.js';
 
-export const DEFAULT_HABITS = [
-  { id: 'vatten', name: 'Vatten', kind: 'min', period: 'day', goal: 6, unit: 'glas' },
-  { id: 'maltider', name: 'Små måltider', kind: 'min', period: 'day', goal: 5, unit: 'måltider', unitOne: 'måltid' },
-  { id: 'gym', name: 'Gym', kind: 'min', period: 'week', goal: 1, unit: 'pass' },
-  { id: 'alkohol', name: 'Alkohol', kind: 'max', period: 'week', goal: 1, unit: 'glas' },
-  { id: 'bubbeldryck', name: 'Bubbeldryck', kind: 'max', period: 'week', goal: 1, unit: 'burkar', unitOne: 'burk' },
-  { id: 'fet-mat', name: 'Fet mat', kind: 'max', period: 'week', goal: 2, unit: 'måltider', unitOne: 'måltid' },
-];
+export const VERSION = 2;
 
 /* ---------- Datum ---------- */
 
@@ -49,16 +42,12 @@ export function addMonths(month, n) {
 
 /* ---------- Tillstånd ---------- */
 
-export function newState(today) {
-  return {
-    version: VERSION,
-    habits: DEFAULT_HABITS.map(({ goal, ...h }) => ({ ...h, since: today, goals: [{ from: today, value: goal }] })),
-    log: {},
-    seenReport: null,
-  };
-}
+// Vanorna kommer från koden. Det enda som sparas om dem är vilken dag de började räknas.
+const withHabits = (since, today) => HABITS.map((h) => ({ ...h, since: since[h.id] ?? today }));
 
-export const countOn = (state, habit, day) => state.log[habit.id]?.[day] ?? 0;
+export function newState(today) {
+  return { habits: withHabits({}, today), log: {}, seenReport: null };
+}
 
 export function addOne(state, habit, day) {
   const days = (state.log[habit.id] ??= {});
@@ -81,12 +70,6 @@ export function removeOne(state, habit, day) {
 // Målet som gällde när perioden började, så att ett ändrat mål aldrig skriver om historiken.
 export function goalAt(habit, start) {
   return (habit.goals.findLast((g) => g.from <= start) ?? habit.goals[0]).value;
-}
-
-export function setGoal(habit, value, today) {
-  const from = periodOf(habit, today).start;
-  habit.goals = habit.goals.filter((g) => g.from < from);
-  habit.goals.push({ from, value });
 }
 
 export const unitFor = (habit, n) => (n === 1 && habit.unitOne ? habit.unitOne : habit.unit);
@@ -187,33 +170,32 @@ export function streak(state, habit, today) {
   return n;
 }
 
-/* ---------- Säkerhetskopia ---------- */
+/* ---------- Spara och läsa in ---------- */
 
 const isDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && dayKey(toDate(s)) === s;
-const isCount = (n, min) => Number.isInteger(n) && n >= min && n <= 999;
-const isText = (s) => typeof s === 'string' && s.trim() !== '';
+const isCount = (n) => Number.isInteger(n) && n >= 1 && n <= 999;
+const isObject = (o) => typeof o === 'object' && o !== null && !Array.isArray(o);
 
-// Bygger upp ett rent tillstånd ur okänd data, eller kastar om den inte går att använda.
-export function parseState(raw) {
-  if (raw?.version !== VERSION || !Array.isArray(raw.habits)) throw new Error('Filen är inte en säkerhetskopia från Vane.');
-  const ids = new Set();
-  const habits = raw.habits.map((h) => {
-    const ok = isText(h?.id) && h.id !== '__proto__' && !ids.has(h.id) && isText(h.name) && isText(h.unit)
-      && ['min', 'max'].includes(h.kind) && ['day', 'week'].includes(h.period) && isDay(h.since)
-      && Array.isArray(h.goals) && h.goals.length > 0
-      && h.goals.every((g) => isDay(g?.from) && isCount(g.value, h.kind === 'min' ? 1 : 0));
-    if (!ok) throw new Error('Säkerhetskopian innehåller en vana som inte går att läsa.');
-    ids.add(h.id);
-    return {
-      id: h.id, name: h.name, unit: h.unit, ...(isText(h.unitOne) && { unitOne: h.unitOne }),
-      kind: h.kind, period: h.period, since: h.since,
-      goals: h.goals.map(({ from, value }) => ({ from, value })).sort((a, b) => (a.from < b.from ? -1 : 1)),
-    };
-  });
+export function serialize(state) {
+  return {
+    version: VERSION,
+    since: Object.fromEntries(state.habits.map((h) => [h.id, h.since])),
+    log: state.log,
+    seenReport: state.seenReport,
+  };
+}
+
+// Bygger upp ett rent tillstånd ur sparad data eller en säkerhetskopia, eller kastar om den
+// inte går att använda. Version 1 sparade hela vanorna, därifrån tas bara startdatumen.
+// Loggar för vanor som inte finns i koden behålls orörda.
+export function parseState(raw, today) {
+  const old = raw?.version === 1 && Array.isArray(raw.habits);
+  if (!old && !(raw?.version === VERSION && isObject(raw.since))) throw new Error('Filen är inte en säkerhetskopia från Vane.');
+  const since = Object.fromEntries((old ? raw.habits.map((h) => [h?.id, h?.since]) : Object.entries(raw.since)).filter(([, d]) => isDay(d)));
   const log = {};
-  for (const { id } of habits) {
-    const days = Object.entries(raw.log?.[id] ?? {}).filter(([k, n]) => isDay(k) && isCount(n, 1));
-    if (days.length) log[id] = Object.fromEntries(days);
+  for (const [id, days] of Object.entries(isObject(raw.log) ? raw.log : {})) {
+    const valid = Object.entries(days ?? {}).filter(([k, n]) => isDay(k) && isCount(n));
+    if (valid.length) log[id] = Object.fromEntries(valid);
   }
-  return { version: VERSION, habits, log, seenReport: typeof raw.seenReport === 'string' ? raw.seenReport : null };
+  return { habits: withHabits(since, today), log, seenReport: typeof raw.seenReport === 'string' ? raw.seenReport : null };
 }

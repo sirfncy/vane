@@ -1,5 +1,5 @@
 // All data ligger i webbläsarens localStorage. Inget lämnar enheten.
-import { newState, parseState } from './logic.js';
+import { newState, parseState, serialize } from './logic.js';
 
 const KEY = 'vane:v1';
 
@@ -11,7 +11,9 @@ export function load(today) {
     return state;
   }
   try {
-    return parseState(JSON.parse(text));
+    const state = parseState(JSON.parse(text), today);
+    save(state); // Sparar startdagen för vanor som är nya i koden.
+    return state;
   } catch (error) {
     // Skriv aldrig över oläsbar data utan att spara undan den.
     localStorage.setItem(`${KEY}:trasig`, text);
@@ -23,7 +25,7 @@ export function load(today) {
 }
 
 export function save(state) {
-  localStorage.setItem(KEY, JSON.stringify(state));
+  localStorage.setItem(KEY, JSON.stringify(serialize(state)));
 }
 
 export function onExternalChange(fn) {

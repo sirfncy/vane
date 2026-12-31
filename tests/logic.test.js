@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';
+import { HABITS } from '../js/habits.js';
 
 const make = (since = '2026-11-01') => {
   const s = L.newState(since);
@@ -101,14 +102,22 @@ test('100 % kräver felfritt', () => {
   assert.equal(L.percent(1), 100);
 });
 
-test('ändrat mål gäller från innevarande period och rör inte historiken', () => {
+test('nytt mål gäller från sitt datum och rör inte historiken', () => {
   const { s, h } = make('2026-12-01');
-  add(s, h.vatten, '2026-12-05', 6);
-  L.setGoal(h.vatten, 8, '2026-12-10');
-  L.setGoal(h.vatten, 9, '2026-12-10');
-  assert.equal(h.vatten.goals.length, 2);
-  assert.equal(L.evaluate(s, h.vatten, L.periodOf(h.vatten, '2026-12-05')).met, true);
-  assert.equal(L.goalAt(h.vatten, '2026-12-10'), 9);
+  h.vatten.goals = [{ from: '2026-12-31', value: 6 }, { from: '2027-01-10', value: 8 }];
+  assert.equal(L.goalAt(h.vatten, '2026-12-05'), 6);
+  assert.equal(L.goalAt(h.vatten, '2027-01-09'), 6);
+  assert.equal(L.goalAt(h.vatten, '2027-01-10'), 8);
+});
+
+test('vanorna i koden är giltiga', () => {
+  assert.equal(new Set(HABITS.map((x) => x.id)).size, HABITS.length);
+  for (const x of HABITS) {
+    assert.ok(x.name && x.unit && ['min', 'max'].includes(x.kind) && ['day', 'week'].includes(x.period), x.id);
+    assert.ok(x.goals.length && x.goals.every((g) => g.value >= (x.kind === 'min' ? 1 : 0)), x.id);
+    assert.deepEqual(x.goals.map((g) => g.from), x.goals.map((g) => g.from).toSorted(), x.id);
+    if (x.period === 'week') assert.ok(x.goals.every((g) => L.weekStart(g.from) === g.from), `${x.id} ska börja på en måndag`);
+  }
 });
 
 test('rad av klarade perioder', () => {
@@ -122,15 +131,34 @@ test('rad av klarade perioder', () => {
   assert.equal(L.streak(s, h.alkohol, '2026-12-22'), 0);
 });
 
-test('säkerhetskopia går runt och skräp avvisas', () => {
+const T = '2027-01-15';
+const copy = (x) => JSON.parse(JSON.stringify(x));
+
+test('sparad data går runt och skräp avvisas', () => {
   const { s, h } = make();
   add(s, h.gym, '2026-12-05');
-  assert.deepEqual(L.parseState(JSON.parse(JSON.stringify(s))), s);
-  assert.throws(() => L.parseState({}));
-  assert.throws(() => L.parseState(null));
-  assert.throws(() => L.parseState({ version: 1, habits: [{ id: 'x' }] }));
-  const dirty = JSON.parse(JSON.stringify(s));
+  assert.deepEqual(L.parseState(copy(L.serialize(s)), T), s);
+  for (const bad of [null, {}, [], { version: 2 }, { version: 9, since: {} }]) assert.throws(() => L.parseState(bad, T));
+  const dirty = copy(L.serialize(s));
   dirty.log.gym['2026-02-31'] = 4;
   dirty.log.gym['2026-12-06'] = -2;
-  assert.deepEqual(L.parseState(dirty).log.gym, { '2026-12-05': 1 });
+  assert.deepEqual(L.parseState(dirty, T).log.gym, { '2026-12-05': 1 });
+});
+
+test('version 1 följer med: logg och startdag behålls', () => {
+  const v1 = {
+    version: 1, seenReport: null, log: { vatten: { '2026-12-31': 4 } },
+    habits: [{ id: 'vatten', name: 'Vatten', since: '2026-12-31', goals: [{ from: '2026-12-31', value: 9 }] }],
+  };
+  const s = L.parseState(v1, T);
+  assert.equal(s.habits[0].since, '2026-12-31');
+  assert.equal(L.goalAt(s.habits[0], T), 6);
+  assert.deepEqual(s.log, v1.log);
+});
+
+test('ny vana i koden börjar idag, och loggen för en borttagen vana ligger kvar', () => {
+  const saved = { version: 2, since: { vatten: '2026-12-31' }, log: { borttagen: { '2027-01-02': 1 } }, seenReport: null };
+  const s = L.parseState(saved, T);
+  assert.equal(s.habits.find((x) => x.id === 'gym').since, T);
+  assert.deepEqual(L.serialize(s).log, saved.log);
 });

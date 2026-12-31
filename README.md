@@ -13,7 +13,7 @@ En liten webbapp för att räkna goda och mindre goda vanor. Tryck på en vana s
 | Bubbeldryck | högst 1 burk | varje måndag |
 | Fet mat | högst 2 måltider | varje måndag |
 
-Mål går att ändra och egna vanor att lägga till under **Vanor**.
+Vanor och mål ändras i koden, i [`js/habits.js`](js/habits.js). Det finns med flit ingen inställningsvy i appen.
 
 ## Månadsrapporten
 
@@ -21,11 +21,11 @@ Mål går att ändra och egna vanor att lägga till under **Vanor**.
 - Mål ger delpoäng: 3 av 6 glas ger 50 %.
 - Gränser ger full poäng så länge de hålls. Dubbelt så mycket som gränsen ger 50 %.
 - En vecka hör till månaden den slutar i, så rapporten är klar den 1:a.
-- Ett ändrat mål gäller från innevarande dag eller vecka och ändrar inte äldre rapporter.
+- Ett ändrat mål gäller från sitt startdatum och ändrar inte äldre rapporter.
 
 ## Data
 
-Ingen databas, inga konton, ingen spårning. Allt ligger i webbläsarens `localStorage` på den egna enheten. Under **Vanor** går det att ladda ner och läsa in en säkerhetskopia.
+Ingen databas, inga konton, ingen spårning. Allt ligger i webbläsarens `localStorage` på den egna enheten. Längst ner i rapporten går det att ladda ner och läsa in en säkerhetskopia.
 
 ## Utveckling
 
