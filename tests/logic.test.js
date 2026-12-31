@@ -77,6 +77,8 @@ test('rapporten räknar bara avslutade perioder från första dagen', () => {
 
 test('månadsrapport med procent och missar', () => {
   const { s, h } = make('2026-11-30');
+  // Fast urval, så att totalen inte ändras när nya vanor läggs till i koden.
+  s.habits = [h.vatten, h.maltider, h.gym, h.alkohol, h.bubbeldryck, h['fet-mat']];
   for (let d = 1; d <= 31; d++) {
     const k = `2026-12-${String(d).padStart(2, '0')}`;
     add(s, h.vatten, k, d <= 10 ? 3 : 6);
