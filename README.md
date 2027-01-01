@@ -7,7 +7,7 @@ En liten webbapp för att räkna goda och mindre goda vanor. Tryck på en vana s
 | Vana | Mål | Nollställs |
 | --- | --- | --- |
 | Vatten | minst 6 glas (2,5 dl, alltså 1,5 liter) | varje dag |
-| Små måltider | minst 5 | varje dag |
+| Måltider | minst 5 | varje dag |
 | Stretchning | minst 1 gång | varje dag |
 | Gym | minst 1 pass | varje måndag |
 | Alkohol | högst 1 glas | varje måndag |
