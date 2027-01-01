@@ -4,10 +4,11 @@ import { load, save, onExternalChange } from './store.js';
 const view = document.querySelector('#view');
 const live = document.querySelector('#live');
 
-let today = L.dayKey(new Date());
+let today = L.currentDay(new Date());
 let state = load(today);
 let day = today;
 let month = null;
+let trendHabit = '';
 
 /* ---------- Hjälpare ---------- */
 
@@ -139,7 +140,7 @@ function drawToday() {
     pager(title, 'dag', true, day < today, (n) => { day = L.addDays(day, n); redrawPager(n); }),
     day !== today && h('button', { class: 'button back-today', type: 'button', onclick: () => { day = today; route(); } }, 'Till idag'),
     day === today && reportBanner(),
-    group(cap(longDay(day)), day === today ? 'Nollställs vid midnatt' : 'Du fyller i bakåt', daily),
+    group(cap(longDay(day)), day === today ? `Nollställs kl. 0${L.DAY_BREAK}` : 'Du fyller i bakåt', daily),
     group(`Vecka ${L.weekNumber(day)}`, monday === L.weekStart(today) ? 'Nollställs på måndag' : `${shortDate(monday)} till ${shortDate(L.addDays(monday, 6))}`, weekly),
   ].filter(Boolean));
 }
@@ -176,7 +177,7 @@ function drawReport() {
 
   if (report.score === null) {
     parts.push(h('div', { class: 'hero' }, h('h2', {}, report.done ? `Inget att visa för ${name}` : 'Rapporten börjar i morgon'),
-      h('p', {}, report.done ? 'Det finns inga avslutade dagar eller veckor den här månaden.' : 'En dag räknas in när den är slut och en vecka när söndagen är slut.')), backup());
+      h('p', {}, report.done ? 'Det finns inga avslutade dagar eller veckor den här månaden.' : 'En dag räknas in när den är slut och en vecka när söndagen är slut.')), trendSection(), backup());
     view.replaceChildren(...parts);
     return;
   }
@@ -192,6 +193,8 @@ function drawReport() {
     h('p', { class: 'hero-number' }, String(p), h('small', {}, '%')),
     h('h2', {}, report.done ? verdict(p) : 'Så här långt'),
     h('p', {}, `${report.done ? 'Snittet av alla dina vanor.' : `Snittet av alla dina vanor. ${cap(name)} är inte slut än.`}${compare}`)));
+
+  parts.push(trendSection());
 
   parts.push(h('section', { class: 'group' }, h('div', { class: 'group-head' }, h('h2', {}, 'Vana för vana')),
     h('ul', {}, report.habits.map((r) => h('li', { class: 'result' },
@@ -209,6 +212,36 @@ function drawReport() {
 
   parts.push(h('p', { class: 'note group' }, 'Är du halvvägs till ett mål får du halva poängen. Går du över en gräns sjunker poängen ju mer det blir. En vecka hör till månaden den slutar i.'), backup());
   view.replaceChildren(...parts);
+}
+
+const TREND_MIN = 3;
+
+function trendSection() {
+  const current = L.monthOf(today);
+  // Följer med bakåt när man tittar på en månad som är äldre än ett år.
+  const last = month < L.addMonths(current, -11) ? L.addMonths(month, 11) : current;
+  const head = h('div', { class: 'group-head' }, h('h2', {}, 'Utveckling'));
+  if (L.trend(state, today, last).filter((m) => m.score !== null).length < TREND_MIN) {
+    return h('section', { class: 'group' }, head, h('p', { class: 'note' }, 'Här ser du månaderna bredvid varandra när det finns tre att jämföra.'));
+  }
+
+  const columns = h('ol', { class: 'trend' });
+  const draw = () => columns.replaceChildren(...L.trend(state, today, last, trendHabit).map((m) => {
+    const name = monthName(`${m.month}-01`);
+    const value = m.score === null ? 'inget att visa' : `${L.percent(m.score)} %${m.done ? '' : ' hittills'}`;
+    return h('li', {}, h('button', {
+      type: 'button', 'aria-label': `${cap(monthYear(`${m.month}-01`))}: ${value}`, 'aria-current': m.month === month && 'true', 'data-month': m.month,
+      onclick: () => { month = m.month; route(false); view.querySelector(`[data-month="${month}"]`)?.focus({ preventScroll: true }); },
+    },
+      h('span', { class: 'trend-value' }, m.score === null ? '–' : `${L.percent(m.score)} %`),
+      h('span', { class: 'trend-track' }, m.score !== null && h('i', { level: m.score, 'data-open': !m.done })),
+      h('span', { class: 'trend-month' }, name.slice(0, 3))));
+  }));
+  const select = h('select', { 'aria-label': 'Visa utveckling för', onchange: () => { trendHabit = select.value; draw(); } },
+    h('option', { value: '' }, 'Alla vanor'), state.habits.map((x) => h('option', { value: x.id, selected: x.id === trendHabit }, x.name)));
+  head.append(h('div', { class: 'select' }, select, icon('down')));
+  draw();
+  return h('section', { class: 'group' }, head, columns);
 }
 
 /* ---------- Säkerhetskopia ---------- */
@@ -256,9 +289,9 @@ function route(scroll = true) {
   if (scroll) scrollTo(0, 0);
 }
 
-// Byter dag om midnatt har passerat sedan senast. Returnerar true om något ändrades.
+// Byter dag om dygnet har brutits sedan senast. Returnerar true om något ändrades.
 function syncToday() {
-  const now = L.dayKey(new Date());
+  const now = L.currentDay(new Date());
   if (now === today) return false;
   if (day === today || day > now) day = now;
   if (month === L.monthOf(today)) month = null;

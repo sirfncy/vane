@@ -2,7 +2,7 @@
 //
 // id       Får aldrig ändras eller återanvändas, loggen är kopplad till det.
 // kind     'min' = nå minst målet, 'max' = håll dig inom gränsen.
-// period   'day' nollställs vid midnatt, 'week' på måndag.
+// period   'day' nollställs kl. 03, 'week' på måndag kl. 03.
 // goals    Nytt mål: lägg till en rad sist med datumet det börjar gälla (en måndag för
 //          veckovanor). Ändra inte gamla rader, då skrivs äldre rapporter om.
 // unitOne  Enhetens form när antalet är 1, om den skiljer sig.

@@ -54,7 +54,7 @@ ul { list-style: none; }
 h1, h2, h3 { line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
 h1 { font-size: 1.75rem; }
 h2 { font-size: 1.125rem; letter-spacing: -.01em; }
-button { font: inherit; color: inherit; }
+button, select { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--good-edge); outline-offset: 2px; }
 main:focus { outline: none; }
@@ -153,6 +153,23 @@ main { padding-block: 18px calc(96px + env(safe-area-inset-bottom)); }
 .hero h2 { margin-top: 12px; font-size: 1.375rem; }
 .hero p:not(.hero-number) { color: var(--muted); margin-top: 4px; }
 
+/* En kolumn per månad. Spåret är 100 %, precis som i staplarna på startsidan. */
+.trend { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 72px); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.trend button { display: grid; grid-template-rows: 1.5rem 112px 1.75rem; width: 100%; padding: 0; border: 0; border-radius: 6px; background: none; font-size: .8125rem; text-align: center; }
+.trend-value { place-self: center; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; visibility: hidden; }
+.trend button:is(:hover, :focus-visible, [aria-current]) .trend-value { visibility: visible; }
+.trend-track { display: flex; align-items: flex-end; border-radius: 6px; background: var(--track); overflow: hidden; }
+.trend-track i { width: 100%; height: calc(var(--level) * 100%); background: var(--good); border-top: 3px solid var(--good-edge); }
+.trend [aria-current] i { background: var(--good-edge); }
+.trend-track i[data-open] { border-top-style: dashed; }
+.trend [aria-current] i[data-open] { border-top-color: var(--good); }
+.trend-month { align-self: center; color: var(--muted); }
+.trend [aria-current] .trend-month { color: var(--ink); font-weight: 700; }
+.select { position: relative; max-width: 60%; }
+.select select { appearance: none; width: 100%; min-height: 44px; padding: 8px 40px 8px 14px; border: 0; border-radius: 12px; background: var(--track); font-weight: 600; }
+.select svg { position: absolute; right: 13px; top: 14px; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.group-head:has(select) { align-items: center; }
+
 .result { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .result-name { font-weight: 700; font-size: 1.0625rem; }
 .result-percent { font-weight: 700; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
@@ -176,4 +193,4 @@ main { padding-block: 18px calc(96px + env(safe-area-inset-bottom)); }
 .button:active { opacity: .75; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-@media (forced-colors: active) { .fill, .meter i { background: Highlight; forced-color-adjust: none; } .bar, .meter { border: 1px solid; } }
+@media (forced-colors: active) { .fill, .meter i, .trend-track i { background: Highlight; forced-color-adjust: none; } .bar, .meter, .trend-track { border: 1px solid; } }

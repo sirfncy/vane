@@ -17,6 +17,10 @@ export function toDate(key) {
   return new Date(y, m - 1, d, 12);
 }
 
+// Dygnet bryts kl. 03, så att det man loggar sent på kvällen hamnar på rätt dag.
+export const DAY_BREAK = 3;
+export const currentDay = (now) => (now.getHours() < DAY_BREAK ? addDays(dayKey(now), -1) : dayKey(now));
+
 export function addDays(key, n) {
   const d = toDate(key);
   d.setDate(d.getDate() + n);
@@ -153,6 +157,18 @@ export function percent(x) {
 
 export function firstMonth(state, today) {
   return monthOf(state.habits.reduce((a, h) => { const f = firstDay(state, h); return f < a ? f : a; }, today));
+}
+
+// Poäng månad för månad fram till och med `last`, högst `max` månader. Utan `id` gäller alla vanor.
+export function trend(state, today, last, id = '', max = 12) {
+  const first = firstMonth(state, today);
+  const out = [];
+  for (let m = last; m >= first && out.length < max; m = addMonths(m, -1)) {
+    const report = monthReport(state, m, today);
+    const score = id ? report.habits.find((r) => r.habit.id === id)?.score ?? null : report.score;
+    out.unshift({ month: m, score, done: report.done });
+  }
+  return out;
 }
 
 // Antal klarade perioder i rad. Pågående period räknas bara om en nyttig vana redan är i mål,

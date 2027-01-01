@@ -164,3 +164,27 @@ test('ny vana i koden börjar idag, och loggen för en borttagen vana ligger kva
   assert.equal(s.habits.find((x) => x.id === 'gym').since, T);
   assert.deepEqual(L.serialize(s).log, saved.log);
 });
+
+test('dygnet bryts kl. 03, även över månad, år och sommartid', () => {
+  const at = (...a) => L.currentDay(new Date(...a));
+  assert.equal(at(2027, 0, 1, 2, 59), '2026-12-31');
+  assert.equal(at(2027, 0, 1, 3, 0), '2027-01-01');
+  assert.equal(at(2027, 0, 1, 23, 59), '2027-01-01');
+  assert.equal(at(2027, 2, 28, 1, 59), '2027-03-27');
+  assert.equal(at(2027, 2, 28, 3, 0), '2027-03-28');
+  assert.equal(at(2027, 9, 31, 2, 30), '2027-10-30');
+});
+
+test('utveckling per månad, för alla vanor eller en', () => {
+  const { s, h } = make('2026-11-01');
+  for (let d = '2026-12-01'; d <= '2026-12-31'; d = L.addDays(d, 1)) add(s, h.vatten, d, 3);
+  const t = L.trend(s, '2027-01-01', '2027-01', 'vatten');
+  assert.deepEqual(t, [
+    { month: '2026-11', score: 0, done: true },
+    { month: '2026-12', score: 0.5, done: true },
+    { month: '2027-01', score: null, done: false },
+  ]);
+  assert.equal(L.trend(s, '2027-01-01', '2027-01')[1].score, L.monthReport(s, '2026-12', '2027-01-01').score);
+  assert.equal(L.trend(s, '2028-06-01', '2028-06').length, 12);
+  assert.equal(L.trend(s, '2028-06-01', '2028-06')[0].month, '2027-07');
+});

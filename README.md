@@ -16,12 +16,15 @@ En liten webbapp för att räkna goda och mindre goda vanor. Tryck på en vana s
 
 Vanor och mål ändras i koden, i [`js/habits.js`](js/habits.js). Det finns med flit ingen inställningsvy i appen.
 
+Dygnet bryts kl. 03, så det som loggas sent på kvällen hamnar på rätt dag.
+
 ## Månadsrapporten
 
 - Procenten är snittet av alla vanor, och varje vana är snittet av sina avslutade dagar eller veckor.
 - Mål ger delpoäng: 3 av 6 glas ger 50 %.
 - Gränser ger full poäng så länge de hålls. Dubbelt så mycket som gränsen ger 50 %.
 - En vecka hör till månaden den slutar i, så rapporten är klar den 1:a.
+- Under **Utveckling** står de senaste tolv månaderna bredvid varandra, för alla vanor eller en i taget. Den visas när det finns tre månader.
 - Ett ändrat mål gäller från sitt startdatum och ändrar inte äldre rapporter.
 
 ## Data
