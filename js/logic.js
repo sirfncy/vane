@@ -232,12 +232,11 @@ export function serialize(state) {
   };
 }
 
-// Bygger upp ett rent tillstånd ur sparad data eller en säkerhetskopia, eller kastar om den
-// inte går att använda. Version 1 sparade hela vanorna, därifrån tas bara startdatumen.
+// Bygger upp ett rent tillstånd ur sparad data, eller kastar om den inte går att använda. Version 1 sparade hela vanorna, därifrån tas bara startdatumen.
 // Loggar för vanor som inte finns i koden behålls orörda.
 export function parseState(raw, today) {
   const old = raw?.version === 1 && Array.isArray(raw.habits);
-  if (!old && !(raw?.version === VERSION && isObject(raw.since))) throw new Error('Filen är inte en säkerhetskopia från Vane.');
+  if (!old && !(raw?.version === VERSION && isObject(raw.since))) throw new Error('Okänt format på sparad data.');
   const since = Object.fromEntries((old ? raw.habits.map((h) => [h?.id, h?.since]) : Object.entries(raw.since)).filter(([, d]) => isDay(d)));
   const log = {};
   for (const [id, days] of Object.entries(isObject(raw.log) ? raw.log : {})) {

@@ -184,7 +184,7 @@ function drawReport() {
 
   if (report.score === null) {
     parts.push(h('div', { class: 'hero' }, h('h2', {}, report.done ? `Inget att visa för ${name}` : 'Rapporten börjar snart'),
-      h('p', {}, report.done ? 'Det finns inga avslutade dagar eller veckor den här månaden.' : 'Första hela dagen räknas in när den är slut, och första hela veckan när söndagen är slut.')), trendSection(), backup());
+      h('p', {}, report.done ? 'Det finns inga avslutade dagar eller veckor den här månaden.' : 'Första hela dagen räknas in när den är slut, och första hela veckan när söndagen är slut.')), trendSection());
     view.replaceChildren(...parts);
     return;
   }
@@ -217,7 +217,7 @@ function drawReport() {
         h('ul', {}, r.missed.map((x) => h('li', {}, h('span', {}, periodLabel(r.habit, x)),
           h('span', {}, r.habit.kind === 'min' ? `${x.count} av ${amount(r.habit, x.goal)}` : `${amount(r.habit, x.count)}, max ${x.goal}`)))))))));
 
-  parts.push(h('p', { class: 'note group' }, 'Är du halvvägs till ett mål får du halva poängen. Går du över en gräns sjunker poängen ju mer det blir. Har du inte loggat något alls en vecka räknas den inte för gränserna. En vecka hör till månaden den slutar i.'), backup());
+  parts.push(h('p', { class: 'note group' }, 'Är du halvvägs till ett mål får du halva poängen. Går du över en gräns sjunker poängen ju mer det blir. Har du inte loggat något alls en vecka räknas den inte för gränserna. En vecka hör till månaden den slutar i.'));
   view.replaceChildren(...parts);
 }
 
@@ -249,37 +249,6 @@ function trendSection() {
   head.append(h('div', { class: 'select' }, select, icon('down')));
   draw();
   return h('section', { class: 'group' }, head, columns);
-}
-
-/* ---------- Säkerhetskopia ---------- */
-
-const backup = () => h('section', { class: 'group' }, h('h2', {}, 'Säkerhetskopia'),
-  h('p', { class: 'note' }, 'Allt sparas bara i den här webbläsaren. Rensar du den eller byter telefon försvinner historiken, så ladda ner en kopia då och då.'),
-  h('div', { class: 'actions' },
-    h('button', { class: 'button', type: 'button', onclick: exportFile }, 'Ladda ner kopia'),
-    h('button', { class: 'button', type: 'button', onclick: importFile }, 'Läs in kopia')));
-
-function exportFile() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(L.serialize(state), null, 2)], { type: 'application/json' }));
-  h('a', { href: url, download: `vane-${today}.json` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
-
-function importFile() {
-  const input = h('input', { type: 'file', accept: 'application/json,.json' });
-  input.addEventListener('change', async () => {
-    try {
-      const next = L.parseState(JSON.parse(await input.files[0].text()), today);
-      if (!confirm('Vill du ersätta allt i Vane med säkerhetskopian? Det går inte att ångra.')) return;
-      state = next;
-      commit();
-      route();
-      live.textContent = 'Säkerhetskopian är inläst.';
-    } catch (error) {
-      alert(error instanceof SyntaxError ? 'Filen är inte en säkerhetskopia från Vane.' : error.message);
-    }
-  });
-  input.click();
 }
 
 /* ---------- Flöde ---------- */

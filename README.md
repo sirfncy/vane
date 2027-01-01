@@ -31,7 +31,7 @@ Dygnet bryts kl. 03, så det som loggas sent på kvällen hamnar på rätt dag.
 
 ## Data
 
-Ingen databas, inga konton, ingen spårning. Allt ligger i webbläsarens `localStorage` på den egna enheten. Längst ner i rapporten går det att ladda ner och läsa in en säkerhetskopia.
+Ingen databas, inga konton, ingen spårning. Allt ligger i webbläsarens `localStorage` på den egna enheten. Rensas webbläsaren försvinner historiken.
 
 ## Utveckling
 
