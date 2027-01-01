@@ -10,9 +10,9 @@ En liten webbapp för att räkna goda och mindre goda vanor. Tryck på en vana s
 | Måltider | minst 5 | varje dag |
 | Stretchning | minst 1 gång | varje dag |
 | Gym | minst 1 pass | varje måndag |
-| Alkohol | högst 1 glas | varje måndag |
-| Bubbeldryck | högst 1 burk | varje måndag |
-| Fet mat | högst 2 måltider | varje måndag |
+| Alkohol | högst 2 glas | varje måndag |
+| Kolsyrad dryck | högst 2 burkar | varje måndag |
+| Onyttig mat | högst 2 måltider | varje måndag |
 
 Vanor och mål ändras i koden, i [`js/habits.js`](js/habits.js). Det finns med flit ingen inställningsvy i appen.
 

@@ -15,7 +15,7 @@ export const HABITS = [
   { id: 'maltider', name: 'Måltider', kind: 'min', period: 'day', unit: 'måltider', unitOne: 'måltid', goals: [{ from: '2026-12-31', value: 5 }] },
   { id: 'stretchning', name: 'Stretchning', kind: 'min', period: 'day', unit: 'gånger', unitOne: 'gång', goals: [{ from: '2026-12-31', value: 1 }] },
   { id: 'gym', name: 'Gym', kind: 'min', period: 'week', unit: 'pass', goals: [{ from: '2026-12-28', value: 1 }] },
-  { id: 'alkohol', name: 'Alkohol', kind: 'max', period: 'week', unit: 'glas', goals: [{ from: '2026-12-28', value: 1 }] },
-  { id: 'bubbeldryck', name: 'Bubbeldryck', kind: 'max', period: 'week', unit: 'burkar', unitOne: 'burk', goals: [{ from: '2026-12-28', value: 1 }] },
-  { id: 'fet-mat', name: 'Fet mat', kind: 'max', period: 'week', unit: 'måltider', unitOne: 'måltid', goals: [{ from: '2026-12-28', value: 2 }] },
+  { id: 'alkohol', name: 'Alkohol', kind: 'max', period: 'week', unit: 'glas', goals: [{ from: '2026-12-28', value: 2 }] },
+  { id: 'bubbeldryck', name: 'Kolsyrad dryck', kind: 'max', period: 'week', unit: 'burkar', unitOne: 'burk', goals: [{ from: '2026-12-28', value: 2 }] },
+  { id: 'fet-mat', name: 'Onyttig mat', kind: 'max', period: 'week', unit: 'måltider', unitOne: 'måltid', goals: [{ from: '2026-12-28', value: 2 }] },
 ];

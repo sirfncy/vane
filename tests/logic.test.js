@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';
 import { HABITS } from '../js/habits.js';
 
+// Fasta mål, så att testerna inte påverkas när målen ändras i koden.
+const GOALS = { vatten: 6, maltider: 5, gym: 1, alkohol: 1, bubbeldryck: 1, 'fet-mat': 2 };
+
 const make = (since = '2026-11-01') => {
   const s = L.newState(since);
+  for (const x of s.habits) if (GOALS[x.id]) x.goals = [{ from: '2026-01-01', value: GOALS[x.id] }];
   return { s, h: Object.fromEntries(s.habits.map((x) => [x.id, x])) };
 };
 const add = (s, h, day, n = 1) => { for (let i = 0; i < n; i++) L.addOne(s, h, day); };
@@ -167,8 +171,8 @@ const T = '2027-01-15';
 const copy = (x) => JSON.parse(JSON.stringify(x));
 
 test('sparad data går runt och skräp avvisas', () => {
-  const { s, h } = make();
-  add(s, h.gym, '2026-12-05');
+  const s = L.newState('2026-11-01');
+  add(s, s.habits.find((x) => x.id === 'gym'), '2026-12-05');
   assert.deepEqual(L.parseState(copy(L.serialize(s)), T), s);
   for (const bad of [null, {}, [], { version: 2 }, { version: 9, since: {} }]) assert.throws(() => L.parseState(bad, T));
   const dirty = copy(L.serialize(s));
