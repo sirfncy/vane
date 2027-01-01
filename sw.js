@@ -1,5 +1,5 @@
 // Nätet först, så att nya versioner syns direkt. Cachen tar över offline eller på segt nät.
-const CACHE = 'vane-4';
+const CACHE = 'vane-5';
 const FILES = ['./', 'css/style.css', 'js/app.js', 'js/logic.js', 'js/habits.js', 'js/store.js', 'fonts/familjen-grotesk.woff2',
   'manifest.webmanifest', 'favicon.ico', 'icons/favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 

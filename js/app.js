@@ -33,6 +33,7 @@ function icon(name) {
 
 const fmt = (options) => { const f = new Intl.DateTimeFormat('sv-SE', options); return (key) => f.format(L.toDate(key)); };
 const longDay = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
+const weekday = fmt({ weekday: 'long' });
 const shortDay = fmt({ weekday: 'short', day: 'numeric', month: 'short' });
 const shortDate = fmt({ day: 'numeric', month: 'short' });
 const monthYear = fmt({ month: 'long', year: 'numeric' });
@@ -50,11 +51,11 @@ function commit() {
   }
 }
 
-function pager(title, label, canBack, canForward, step) {
+function pager(title, label, canBack, canForward, step, extra) {
   const button = (name, text, enabled, n) => h('button', {
     class: 'icon-button', type: 'button', 'aria-label': text, disabled: !enabled, 'data-step': n, onclick: () => step(n),
   }, icon(name));
-  return h('div', { class: 'pager' }, h('h1', {}, title), h('div', { class: 'pager-buttons' },
+  return h('div', { class: 'pager' }, h('h1', {}, title), extra, h('div', { class: 'pager-buttons' },
     button('left', `Föregående ${label}`, canBack, -1), button('right', `Nästa ${label}`, canForward, 1)));
 }
 
@@ -129,7 +130,7 @@ function reportBanner() {
 }
 
 function drawToday() {
-  const title = day === today ? 'Idag' : day === L.addDays(today, -1) ? 'Igår' : cap(longDay(day));
+  const title = day === today ? 'Idag' : day === L.addDays(today, -1) ? 'Igår' : cap(weekday(day));
   const daily = state.habits.filter((x) => x.period === 'day');
   const weekly = state.habits.filter((x) => x.period === 'week');
   const monday = L.weekStart(day);
@@ -137,8 +138,8 @@ function drawToday() {
     h('div', { class: 'group-head' }, h('h2', {}, name), h('span', {}, hint)), h('ul', { class: 'stack' }, habits.map(habitBar)));
 
   view.replaceChildren(...[
-    pager(title, 'dag', true, day < today, (n) => { day = L.addDays(day, n); redrawPager(n); }),
-    day !== today && h('button', { class: 'button back-today', type: 'button', onclick: () => { day = today; route(); } }, 'Till idag'),
+    pager(title, 'dag', true, day < today, (n) => { day = L.addDays(day, n); redrawPager(n); },
+      day !== today && h('button', { class: 'button back-today', type: 'button', onclick: () => { day = today; route(); } }, 'Till idag')),
     day === today && reportBanner(),
     group(cap(longDay(day)), day === today ? `Nollställs kl. 0${L.DAY_BREAK}` : 'Du fyller i bakåt', daily),
     group(`Vecka ${L.weekNumber(day)}`, monday === L.weekStart(today) ? 'Nollställs på måndag' : `${shortDate(monday)} till ${shortDate(L.addDays(monday, 6))}`, weekly),
@@ -291,8 +292,12 @@ function route(scroll = true) {
     if (a.getAttribute('href') === hash) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
+  document.body.dataset.view = hash.slice(1);
   VIEWS[hash]();
-  if (scroll) scrollTo(0, 0);
+  if (scroll) {
+    scrollTo(0, 0);
+    view.scrollTop = 0;
+  }
 }
 
 // Byter dag om dygnet har brutits sedan senast. Returnerar true om något ändrades.
