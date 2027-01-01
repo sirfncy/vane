@@ -66,7 +66,7 @@ main:focus { outline: none; }
 
 .top, main { width: 100%; max-width: 640px; margin-inline: auto; padding-inline: max(16px, env(safe-area-inset-left)); }
 .top { display: flex; align-items: center; justify-content: space-between; padding-block: calc(14px + env(safe-area-inset-top)) 0; }
-main { padding-block: 18px calc(96px + env(safe-area-inset-bottom)); }
+main { padding-block: 10px calc(96px + env(safe-area-inset-bottom)); }
 .brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; font-size: 1.125rem; color: inherit; text-decoration: none; }
 .brand-glass { fill: var(--line); }
 .brand-fill { fill: var(--good-edge); }
@@ -101,14 +101,14 @@ main { padding-block: 18px calc(96px + env(safe-area-inset-bottom)); }
 .icon-button svg, .minus svg, .plus svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .back-today { margin-top: 8px; }
 
-.group { margin-top: 24px; }
-.group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.group { margin-top: 18px; }
+.group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .group-head span { color: var(--muted); font-size: .875rem; }
-.stack { display: grid; gap: 8px; }
+.stack { display: grid; gap: 6px; }
 
 /* ---------- Stapeln: hela raden är stapeln ---------- */
 
-.bar { position: relative; display: flex; align-items: stretch; min-height: 76px; border-radius: 14px; background: var(--track); overflow: hidden; }
+.bar { position: relative; display: flex; align-items: stretch; min-height: 64px; border-radius: 14px; background: var(--track); overflow: hidden; }
 .bar:has(.add:focus-visible) { outline: 3px solid var(--good-edge); outline-offset: 2px; }
 .fill {
   position: absolute; inset: 0 auto 0 0; width: calc(var(--level) * 100%);
@@ -124,7 +124,7 @@ main { padding-block: 18px calc(96px + env(safe-area-inset-bottom)); }
 .ticks i + i { border-left: 2px solid var(--ink); }
 .add {
   position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px;
-  padding: 10px 16px 10px 4px; border: 0; background: none; text-align: left;
+  padding: 8px 16px 8px 4px; border: 0; background: none; text-align: left;
 }
 .add:focus-visible { outline: none; }
 .add:active { background: var(--press); }
@@ -144,6 +144,12 @@ main { padding-block: 18px calc(96px + env(safe-area-inset-bottom)); }
   border-radius: 14px; background: var(--ink); color: var(--ground); text-decoration: none; font-weight: 600;
 }
 .banner b { font-size: 1.375rem; }
+
+@media (min-width: 640px) {
+  .group { margin-top: 24px; }
+  .stack { gap: 8px; }
+  .bar { min-height: 76px; }
+}
 
 /* ---------- Rapport ---------- */
 

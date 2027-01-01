@@ -113,13 +113,32 @@ export function firstDay(state, habit) {
   return Object.keys(state.log[habit.id] ?? {}).reduce((a, b) => (b < a ? b : a), habit.since);
 }
 
+// Första perioden som räknas i rapporten. Dagen eller veckan man börjar mitt i räknas inte,
+// om man inte själv har fyllt i den bakåt.
+export function countedFrom(state, habit) {
+  const first = firstDay(state, habit);
+  if (habit.period === 'day') return first === habit.since ? addDays(first, 1) : first;
+  const monday = weekStart(first);
+  return monday === first ? monday : addDays(monday, 7);
+}
+
+// Om något alls är loggat under perioden, oavsett vana.
+export function isLogged(state, { start, end }) {
+  const logs = Object.values(state.log);
+  for (let d = start; d <= end; d = addDays(d, 1)) if (logs.some((days) => days[d])) return true;
+  return false;
+}
+
+// En tom period säger inget om en gräns har hållits. Ett mål utan loggning är däremot en miss.
+const isUnknown = (state, habit, period) => habit.kind === 'max' && !isLogged(state, period);
+
 // Avslutade perioder som hör till månaden. En vecka hör till månaden den slutar i.
 export function closedPeriods(state, habit, month, today) {
-  const first = firstDay(state, habit);
+  const first = countedFrom(state, habit);
   const out = [];
   let p = periodOf(habit, `${month}-01`);
   while (monthOf(p.end) === month && p.end < today) {
-    if (p.end >= first) out.push(evaluate(state, habit, p));
+    if (p.start >= first) out.push({ ...evaluate(state, habit, p), unknown: isUnknown(state, habit, p) });
     p = periodOf(habit, addDays(p.end, 1));
   }
   return out;
@@ -132,20 +151,23 @@ const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 export function monthReport(state, month, today) {
   const habits = state.habits
     .map((habit) => {
-      const periods = closedPeriods(state, habit, month, today);
+      const all = closedPeriods(state, habit, month, today);
+      const periods = all.filter((p) => !p.unknown);
       return {
         habit,
         periods,
+        unknown: all.length - periods.length,
         missed: periods.filter((p) => !p.met),
         score: periods.length ? mean(periods.map((p) => p.score)) : null,
       };
     })
-    .filter((r) => r.periods.length);
+    .filter((r) => r.periods.length || r.unknown);
+  const scores = habits.map((r) => r.score).filter((x) => x !== null);
   return {
     month,
     habits,
     done: month < monthOf(today),
-    score: habits.length ? mean(habits.map((r) => r.score)) : null,
+    score: scores.length ? mean(scores) : null,
   };
 }
 
@@ -156,7 +178,16 @@ export function percent(x) {
 }
 
 export function firstMonth(state, today) {
-  return monthOf(state.habits.reduce((a, h) => { const f = firstDay(state, h); return f < a ? f : a; }, today));
+  const months = state.habits.map((h) => monthOf(periodOf(h, countedFrom(state, h)).end));
+  return [monthOf(today), ...months].sort()[0];
+}
+
+// Månaden rapporten öppnas på: förra månaden tills den nya har något att visa.
+export function reportMonth(state, today) {
+  const current = monthOf(today);
+  const last = addMonths(current, -1);
+  const has = (m) => monthReport(state, m, today).score !== null;
+  return !has(current) && has(last) ? last : current;
 }
 
 // Poäng månad för månad fram till och med `last`, högst `max` månader. Utan `id` gäller alla vanor.
@@ -172,7 +203,7 @@ export function trend(state, today, last, id = '', max = 12) {
 }
 
 // Antal klarade perioder i rad. Pågående period räknas bara om en nyttig vana redan är i mål,
-// och bryter raden bara om en gräns redan är passerad.
+// och bryter raden bara om en gräns redan är passerad. Ologgade veckor hoppas över för gränser.
 export function streak(state, habit, today) {
   const first = firstDay(state, habit);
   const now = evaluate(state, habit, periodOf(habit, today));
@@ -180,7 +211,7 @@ export function streak(state, habit, today) {
   let n = habit.kind === 'min' && now.met ? 1 : 0;
   let p = periodOf(habit, addDays(now.start, -1));
   while (p.end >= first && evaluate(state, habit, p).met) {
-    n++;
+    if (!isUnknown(state, habit, p)) n++;
     p = periodOf(habit, addDays(p.start, -1));
   }
   return n;

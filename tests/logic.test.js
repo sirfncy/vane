@@ -57,7 +57,7 @@ test('ta bort faller tillbaka på tidigare dag i samma vecka men aldrig förra v
 });
 
 test('veckan hör till månaden den slutar i, och varje vecka räknas en gång', () => {
-  const { s, h } = make('2026-01-01');
+  const { s, h } = make('2025-12-01');
   const ends = (m) => L.closedPeriods(s, h.gym, m, '2027-06-01').map((p) => p.end);
   assert.deepEqual(ends('2026-12'), ['2026-12-06', '2026-12-13', '2026-12-20', '2026-12-27']);
   assert.equal(ends('2027-01')[0], '2027-01-03');
@@ -66,13 +66,41 @@ test('veckan hör till månaden den slutar i, och varje vecka räknas en gång',
   assert.equal(total, 52);
 });
 
-test('rapporten räknar bara avslutade perioder från första dagen', () => {
-  const { s, h } = make('2026-12-10');
-  assert.equal(L.monthReport(s, '2026-12', '2026-12-10').score, null);
-  const days = L.closedPeriods(s, h.vatten, '2026-12', '2026-12-15');
-  assert.deepEqual([days[0].end, days.at(-1).end, days.length], ['2026-12-10', '2026-12-14', 5]);
+test('rapporten räknar avslutade perioder från första hela dagen och veckan', () => {
+  const { s, h } = make('2026-12-10'); // en torsdag
+  const days = () => L.closedPeriods(s, h.vatten, '2026-12', '2026-12-15').map((p) => p.end);
+  assert.deepEqual(days(), ['2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14']);
+  assert.equal(L.monthReport(s, '2026-12', '2026-12-11').score, null);
+  assert.deepEqual(L.closedPeriods(s, h.gym, '2026-12', '2026-12-25').map((p) => p.start), ['2026-12-14']);
+  // Ifyllt bakåt räknas från den dagen.
   add(s, h.vatten, '2026-12-09');
-  assert.equal(L.closedPeriods(s, h.vatten, '2026-12', '2026-12-15').length, 6);
+  add(s, h.gym, '2026-12-07');
+  assert.equal(days()[0], '2026-12-09');
+  assert.equal(L.closedPeriods(s, h.gym, '2026-12', '2026-12-25')[0].start, '2026-12-07');
+});
+
+test('börjar man en måndag räknas hela veckan', () => {
+  const { s, h } = make('2026-12-07');
+  assert.equal(L.closedPeriods(s, h.gym, '2026-12', '2026-12-14').length, 1);
+});
+
+test('ologgade veckor ger inga poäng för gränser men är en miss för mål', () => {
+  const { s, h } = make('2027-01-01');
+  const by = () => Object.fromEntries(L.monthReport(s, '2027-01', '2027-02-01').habits.map((x) => [x.habit.id, x]));
+  assert.equal(L.monthReport(s, '2027-01', '2027-02-01').score, 0);
+  assert.deepEqual([by().alkohol.score, by().alkohol.unknown, by().gym.missed.length], [null, 4, 4]);
+  add(s, h.vatten, '2027-01-13');
+  assert.deepEqual([by().alkohol.score, by().alkohol.periods.length, by().alkohol.unknown], [1, 1, 3]);
+  assert.equal(L.streak(s, h.alkohol, '2027-02-01'), 1);
+});
+
+test('rapporten öppnas på förra månaden tills den nya har något', () => {
+  const { s } = make('2026-12-10');
+  assert.equal(L.reportMonth(s, '2027-01-01'), '2026-12');
+  assert.equal(L.reportMonth(s, '2027-01-02'), '2027-01');
+  const fresh = make('2026-12-31').s;
+  assert.equal(L.reportMonth(fresh, '2027-01-01'), '2027-01');
+  assert.equal(L.firstMonth(fresh, '2027-01-01'), '2027-01');
 });
 
 test('månadsrapport med procent och missar', () => {
@@ -128,6 +156,8 @@ test('rad av klarade perioder', () => {
   assert.equal(L.streak(s, h.vatten, '2026-12-10'), 3);
   add(s, h.vatten, '2026-12-10', 6);
   assert.equal(L.streak(s, h.vatten, '2026-12-10'), 4);
+  assert.equal(L.streak(s, h.alkohol, '2026-12-22'), 1); // bara en av veckorna har loggning
+  for (const d of ['02', '15']) add(s, h.maltider, `2026-12-${d}`);
   assert.equal(L.streak(s, h.alkohol, '2026-12-22'), 3);
   add(s, h.alkohol, '2026-12-22', 2);
   assert.equal(L.streak(s, h.alkohol, '2026-12-22'), 0);

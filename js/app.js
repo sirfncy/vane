@@ -161,10 +161,16 @@ function periodLabel(habit, p) {
   return habit.period === 'day' ? cap(shortDay(p.start)) : `Vecka ${L.weekNumber(p.start)}, ${shortDate(p.start)} till ${shortDate(p.end)}`;
 }
 
+function resultNote({ habit, periods, missed, unknown }) {
+  const empty = `${unknown} ${periodWord(habit, unknown)} utan loggning`;
+  if (!periods.length) return empty;
+  return `Klarade ${periods.length - missed.length} av ${periods.length} ${periodWord(habit, periods.length)}${unknown ? `, ${empty}` : ''}`;
+}
+
 function drawReport() {
   const current = L.monthOf(today);
   const first = L.firstMonth(state, today);
-  month ??= current;
+  month ??= L.reportMonth(state, today);
   if (month > current) month = current;
   const report = L.monthReport(state, month, today);
   const name = monthName(`${month}-01`);
@@ -176,8 +182,8 @@ function drawReport() {
   }
 
   if (report.score === null) {
-    parts.push(h('div', { class: 'hero' }, h('h2', {}, report.done ? `Inget att visa för ${name}` : 'Rapporten börjar i morgon'),
-      h('p', {}, report.done ? 'Det finns inga avslutade dagar eller veckor den här månaden.' : 'En dag räknas in när den är slut och en vecka när söndagen är slut.')), trendSection(), backup());
+    parts.push(h('div', { class: 'hero' }, h('h2', {}, report.done ? `Inget att visa för ${name}` : 'Rapporten börjar snart'),
+      h('p', {}, report.done ? 'Det finns inga avslutade dagar eller veckor den här månaden.' : 'Första hela dagen räknas in när den är slut, och första hela veckan när söndagen är slut.')), trendSection(), backup());
     view.replaceChildren(...parts);
     return;
   }
@@ -198,9 +204,9 @@ function drawReport() {
 
   parts.push(h('section', { class: 'group' }, h('div', { class: 'group-head' }, h('h2', {}, 'Vana för vana')),
     h('ul', {}, report.habits.map((r) => h('li', { class: 'result' },
-      h('span', { class: 'result-name' }, r.habit.name), h('span', { class: 'result-percent' }, `${L.percent(r.score)} %`),
-      h('div', { class: 'meter', 'aria-hidden': 'true' }, h('i', { level: r.score })),
-      h('span', { class: 'result-note' }, `Klarade ${r.periods.length - r.missed.length} av ${r.periods.length} ${periodWord(r.habit, r.periods.length)}`))))));
+      h('span', { class: 'result-name' }, r.habit.name), h('span', { class: 'result-percent' }, r.score === null ? '–' : `${L.percent(r.score)} %`),
+      h('div', { class: 'meter', 'aria-hidden': 'true' }, h('i', { level: r.score ?? 0 })),
+      h('span', { class: 'result-note' }, resultNote(r)))))));
 
   const missed = report.habits.filter((r) => r.missed.length).sort((a, b) => a.score - b.score);
   parts.push(h('section', { class: 'group' }, h('div', { class: 'group-head' }, h('h2', {}, 'Det här missade du')),
@@ -210,7 +216,7 @@ function drawReport() {
         h('ul', {}, r.missed.map((x) => h('li', {}, h('span', {}, periodLabel(r.habit, x)),
           h('span', {}, r.habit.kind === 'min' ? `${x.count} av ${amount(r.habit, x.goal)}` : `${amount(r.habit, x.count)}, max ${x.goal}`)))))))));
 
-  parts.push(h('p', { class: 'note group' }, 'Är du halvvägs till ett mål får du halva poängen. Går du över en gräns sjunker poängen ju mer det blir. En vecka hör till månaden den slutar i.'), backup());
+  parts.push(h('p', { class: 'note group' }, 'Är du halvvägs till ett mål får du halva poängen. Går du över en gräns sjunker poängen ju mer det blir. Har du inte loggat något alls en vecka räknas den inte för gränserna. En vecka hör till månaden den slutar i.'), backup());
   view.replaceChildren(...parts);
 }
 
@@ -294,7 +300,7 @@ function syncToday() {
   const now = L.currentDay(new Date());
   if (now === today) return false;
   if (day === today || day > now) day = now;
-  if (month === L.monthOf(today)) month = null;
+  month = null;
   today = now;
   // Rita om efter pågående händelse, så att den hinner sparas på rätt dag.
   queueMicrotask(() => route(false));
